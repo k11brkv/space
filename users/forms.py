@@ -1,7 +1,9 @@
-from django import forms
-from .models import User
 import re
-from urllib.parse import urlparse
+
+from django import forms
+
+from team_finder.mixins import GithubUrlValidationMixin
+from users.models import User
 
 
 class LoginForm(forms.Form):
@@ -18,7 +20,7 @@ class RegisterForm(forms.ModelForm):
         }
 
 
-class EditProfileForm(forms.ModelForm):
+class EditProfileForm(GithubUrlValidationMixin, forms.ModelForm):
     class Meta:
         model = User
         fields = ("name", "surname", "avatar", "about", "phone", "github_url")
@@ -32,19 +34,11 @@ class EditProfileForm(forms.ModelForm):
         if phone.startswith("+7"):
             phone = "8" + phone[2:]
 
-        rezult = User.objects.exclude(pk=self.instance.pk).filter(
-            phone=phone).exists()  # смотрим чтобы но ера не повторялись
-        if rezult:
-            raise forms.ValidationError("Пользователь с таким номером уже существует")
+        result = User.objects.exclude(pk=self.instance.pk).filter(
+            phone=phone
+        ).exists()
+        if result:
+            raise forms.ValidationError(
+                "Пользователь с таким номером уже существует"
+            )
         return phone
-
-    def clean_github_url(self):
-        github_url = self.cleaned_data.get("github_url")
-        if not github_url:
-            return github_url
-        parsed = urlparse(github_url)
-        if parsed.scheme not in ("http", "https") or not parsed.netloc.lower(
-        ).removeprefix("www.") == "github.com":
-            raise forms.ValidationError("Проверьте корректность ссылки")
-
-        return github_url
